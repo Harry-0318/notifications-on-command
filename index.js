@@ -185,11 +185,12 @@ function getHelpMessage() {
 
 <b>Problems:</b>
 /question [rating] - Get a problem
+  • /q - Random problem
   • /q 1200 - Problem with rating 1200
   • /q 1400-1600 - Problem in range
-  • /q random - Any rated problem
   
-/random [tag] - Problem by tag
+/random [tag] - Problem by tag (optional)
+  • /r - Any random problem
   • /r dp - Dynamic programming
   • /r graphs - Graph problems
   
@@ -252,10 +253,8 @@ async function handleQuestion(chatId, args) {
       
       filtered = problems.filter(p => p.rating === rating);
     }
-  } else {
-    // Default: random problem
-    filtered = problems;
   }
+  // If no args, just use all problems (random)
 
   if (filtered.length === 0) {
     return sendMessage(
@@ -378,15 +377,30 @@ ${rankEmoji} Rank: ${rank}
 }
 
 async function handleRandom(chatId, args) {
+  const problems = await getProblems();
+  
+  // If no tag specified, just give a random problem
   if (args.length === 0) {
-    return sendMessage(
-      chatId,
-      "❌ Please specify a tag. Example: /random dp\n\nUse /tags to see all available tags."
-    );
+    const problem = problems[Math.floor(Math.random() * problems.length)];
+    const link = `https://codeforces.com/problemset/problem/${problem.contestId}/${problem.index}`;
+    
+    const tags = problem.tags.length > 0
+      ? problem.tags.slice(0, 5).map(t => `#${t.replace(/\s+/g, '_')}`).join(" ")
+      : "No tags";
+
+    const message = `📝 <b>${problem.name}</b>
+
+⭐️ <b>Rating:</b> ${problem.rating}
+🏷 <b>Tags:</b> ${tags}
+
+🔗 <a href="${link}">Solve Problem</a>
+
+💡 <i>Tip: Use /random [tag] to filter by topic (e.g., /random dp)</i>`;
+
+    return sendMessage(chatId, message);
   }
 
   const tag = args.join(" ").toLowerCase();
-  const problems = await getProblems();
   
   const filtered = problems.filter(p =>
     p.tags.some(t => t.toLowerCase().includes(tag))
@@ -469,13 +483,21 @@ async function handleTags(chatId, args) {
   });
 
   const tags = Array.from(tagSet).sort();
-  const tagList = tags.map(t => `• ${t}`).join("\n");
+  
+  // Group tags into chunks for better readability
+  const chunked = [];
+  for (let i = 0; i < tags.length; i += 3) {
+    chunked.push(tags.slice(i, i + 3).join(", "));
+  }
+  
+  const tagList = chunked.join("\n");
 
-  const message = `🏷 <b>Available Problem Tags:</b>
+  const message = `🏷 <b>Available Problem Tags (${tags.length} total):</b>
 
 ${tagList}
 
-Use /random [tag] to get a problem with that tag.`;
+<i>Use /random [tag] to get a problem with that tag.</i>
+<i>Example: /random dp</i>`;
 
   await sendMessage(chatId, message);
 }
